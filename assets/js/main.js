@@ -1,12 +1,41 @@
 // [AI-Assisted: Copilot | 2026-11-10]
 // Intent: Request nearby ALPR locations from the Node API and render them safely.
 const searchForm = document.getElementById("camera-search");
-const latitudeInput = document.getElementById("latitude");
-const longitudeInput = document.getElementById("longitude");
+const postalCodeInput = document.getElementById("postal-code");
 const radiusInput = document.getElementById("radius");
 const statusMessage = document.getElementById("api-status");
+const searchStatus = document.getElementById("search-status");
 const resultsList = document.getElementById("camera-results");
+const cameraTotal = document.getElementById("camera-total-count");
+const manufacturerCounts = document.getElementById("manufacturer-counts");
 const locationButton = document.getElementById("use-location");
+const pageSections = Array.from(document.querySelectorAll("main > section"));
+const pageButtons = Array.from(document.querySelectorAll("[data-page]"));
+
+// [AI-Assisted: Copilot | 2026-11-18]
+// Intent: Show the selected page section and keep the top navigation state in sync.
+function showCurrentPage() {
+    const requestedPage = window.location.hash.slice(1);
+    const activePage = pageSections.some((section) => section.id === requestedPage)
+        ? requestedPage
+        : "home";
+
+    pageSections.forEach((section) => {
+        section.hidden = section.id !== activePage;
+    });
+
+    pageButtons.forEach((button) => {
+        if (button.dataset.page === activePage) {
+            button.setAttribute("aria-pressed", "true");
+        } else {
+            button.setAttribute("aria-pressed", "false");
+        }
+    });
+
+    if (window.location.hash !== `#${activePage}`) {
+        window.history.replaceState(null, "", `#${activePage}`);
+    }
+}
 
 // [AI-Assisted: Copilot | 2026-11-10]
 // Intent: Update the accessible status message during searches.
@@ -46,63 +75,143 @@ function renderCamera(camera) {
     return item;
 }
 
-// [AI-Assisted: Copilot | 2026-11-10]
-// Intent: Render API results as an accessible list, including a clear empty state.
+// [AI-Assisted: Copilot | 2026-11-18]
+// Intent: Render camera details and summarize the total and counts by manufacturer.
 function renderResults(cameras) {
     resultsList.replaceChildren();
+    manufacturerCounts.replaceChildren();
     let renderedCount = 0;
+    const countsByManufacturer = new Map();
 
     cameras.forEach((camera) => {
         const item = renderCamera(camera);
         if (item) {
             resultsList.append(item);
             renderedCount += 1;
+
+            const tags = camera.tags || {};
+            const manufacturer = typeof tags.manufacturer === "string" && tags.manufacturer.trim()
+                ? tags.manufacturer.trim()
+                : "ALPR";
+            countsByManufacturer.set(
+                manufacturer,
+                (countsByManufacturer.get(manufacturer) || 0) + 1
+            );
         }
     });
+
+    cameraTotal.textContent = String(renderedCount);
 
     if (renderedCount === 0) {
         const emptyResult = document.createElement("li");
         emptyResult.textContent = "No mapped ALPR/ANPR cameras were found in this area.";
         resultsList.append(emptyResult);
+
+        const emptyRow = document.createElement("tr");
+        const emptyCell = document.createElement("td");
+        emptyCell.colSpan = 2;
+        emptyCell.textContent = "No cameras found.";
+        emptyRow.append(emptyCell);
+        manufacturerCounts.append(emptyRow);
+    } else {
+        Array.from(countsByManufacturer.entries())
+            .sort((first, second) => second[1] - first[1] || first[0].localeCompare(second[0]))
+            .forEach(([manufacturer, count]) => {
+                const row = document.createElement("tr");
+                const manufacturerCell = document.createElement("th");
+                const countCell = document.createElement("td");
+
+                manufacturerCell.scope = "row";
+                manufacturerCell.textContent = manufacturer;
+                countCell.textContent = `${count} ${count === 1 ? "camera" : "cameras"}`;
+                row.append(manufacturerCell, countCell);
+                manufacturerCounts.append(row);
+            });
     }
 
     return renderedCount;
 }
 
-// [AI-Assisted: Copilot | 2026-11-10]
-// Intent: Validate the user's search area before calling the API.
-function getSearchArea() {
-    if (!latitudeInput.value.trim() || !longitudeInput.value.trim()) {
-        throw new Error("Enter both latitude and longitude coordinates.");
-    }
-
-    const lat = Number(latitudeInput.value);
-    const lon = Number(longitudeInput.value);
+// [AI-Assisted: Copilot | 2026-11-18]
+// Intent: Validate the selected search radius before geocoding a postal code or searching by location.
+function getSearchRadius() {
     const radius = Number(radiusInput.value);
 
-    if (!Number.isFinite(lat) || lat < -90 || lat > 90) {
-        throw new Error("Enter a latitude between -90 and 90.");
-    }
-    if (!Number.isFinite(lon) || lon < -180 || lon > 180) {
-        throw new Error("Enter a longitude between -180 and 180.");
-    }
     if (!Number.isFinite(radius) || radius < 100 || radius > 25000) {
         throw new Error("Enter a search radius between 100 and 25,000 meters.");
     }
 
-    return { lat, lon, radius };
+    return radius;
 }
 
-// [AI-Assisted: Copilot | 2026-11-10]
-// Intent: Fetch live nearby ALPR/ANPR locations through the same-origin Node API.
-async function searchCameras() {
-    let area;
+// [AI-Assisted: Copilot | 2026-11-18]
+// Intent: Look up a postal code through the same-origin API before searching nearby cameras.
+async function findPostalCodeLocation(postalCode) {
+    const params = new URLSearchParams({ postalCode });
+    const response = await fetch(`/api/geocode?${params}`);
+    const contentType = response.headers.get("content-type") || "";
+    if (!contentType.includes("application/json")) {
+        throw new Error("The location lookup returned an unexpected response.");
+    }
+
+    const data = await response.json();
+    if (!response.ok) {
+        throw new Error(data.error || `Location lookup failed (${response.status}).`);
+    }
+
+    const lat = Number(data.lat);
+    const lon = Number(data.lon);
+    if (!Number.isFinite(lat) || lat < -90 || lat > 90
+        || !Number.isFinite(lon) || lon < -180 || lon > 180
+        || typeof data.locationName !== "string" || !data.locationName.trim()) {
+        throw new Error("The location lookup returned invalid location data.");
+    }
+
+    return { lat, lon, locationName: data.locationName.trim() };
+}
+
+// [AI-Assisted: Copilot | 2026-11-18]
+// Intent: Validate a postal-code search and resolve it to coordinates before looking up cameras.
+async function searchByPostalCode() {
+    const postalCode = postalCodeInput.value.trim();
+    let radius;
+
     try {
-        area = getSearchArea();
+        if (!/^\d{5}(?:-\d{4})?$/.test(postalCode)) {
+            throw new Error("Enter a 5-digit ZIP code, or a ZIP+4 code.");
+        }
+        radius = getSearchRadius();
     } catch (error) {
-        setStatus(error.message);
+        searchStatus.textContent = error.message;
         return;
     }
+
+    searchStatus.textContent = "";
+    searchForm.querySelector('button[type="submit"]').disabled = true;
+
+    try {
+        searchStatus.textContent = "Looking up postal code...";
+        const coordinates = await findPostalCodeLocation(postalCode);
+        await searchCameras(
+            { lat: coordinates.lat, lon: coordinates.lon, radius },
+            `${coordinates.locationName} (${postalCode})`
+        );
+    } catch (error) {
+        console.error("Could not look up postal code:", error);
+        const message = error instanceof TypeError && error.message === "Failed to fetch"
+            ? "Cannot reach the Node API. Start it with `node server.mjs` and open http://127.0.0.1:3000."
+            : error.message;
+        searchStatus.textContent = `Could not find that postal code: ${message}`;
+    } finally {
+        searchForm.querySelector('button[type="submit"]').disabled = false;
+    }
+}
+
+// [AI-Assisted: Copilot | 2026-11-18]
+// Intent: Fetch nearby ALPR/ANPR locations and show validated searches on the Results page.
+async function searchCameras(area, locationLabel) {
+    searchStatus.textContent = "";
+    window.location.hash = "results";
 
     const params = new URLSearchParams({
         lat: area.lat,
@@ -111,7 +220,9 @@ async function searchCameras() {
     });
 
     resultsList.replaceChildren();
-    setStatus("Checking DeFlock's cached camera data first...");
+    cameraTotal.textContent = "0";
+    manufacturerCounts.replaceChildren();
+    setStatus("Searching for mapped cameras...");
     searchForm.querySelector('button[type="submit"]').disabled = true;
 
     try {
@@ -130,16 +241,7 @@ async function searchCameras() {
         }
 
         const cameraCount = renderResults(data.elements);
-        const cameraLabel = cameraCount === 1 ? "camera" : "cameras";
-        const sourceNote = data.source === "deflock"
-            ? ` Using DeFlock's cached data${data.dataAsOf ? ` last updated ${new Date(data.dataAsOf).toLocaleDateString()}` : ""}${data.stale ? "; it may be out of date" : ""}.`
-            : data.cached
-                ? " Served from the recent local cache."
-                : " Retrieved from Overpass.";
-        const coverageNote = data.uncoveredRegions > 0
-            ? ` ${data.uncoveredRegions} surrounding region(s) are not available in DeFlock's data.`
-            : "";
-        setStatus(`Found ${cameraCount} mapped ${cameraLabel} within ${area.radius.toLocaleString()} meters.${sourceNote}${coverageNote}`);
+        setStatus(`Found ${cameraCount} mapped cameras within ${area.radius.toLocaleString()} meters of ${locationLabel}.`);
     } catch (error) {
         console.error("Could not retrieve OpenStreetMap camera data:", error);
         const message = error instanceof TypeError && error.message === "Failed to fetch"
@@ -151,40 +253,57 @@ async function searchCameras() {
     }
 }
 
-// [AI-Assisted: Copilot | 2026-11-10]
+// [AI-Assisted: Copilot | 2026-11-18]
 // Intent: Handle explicit user requests to search with browser-provided location.
 function searchAtCurrentLocation() {
     if (!navigator.geolocation) {
-        setStatus("This browser does not support location access. Enter coordinates to search.");
+        searchStatus.textContent = "This browser does not support location access. Enter a ZIP code to search.";
+        return;
+    }
+
+    let radius;
+    try {
+        radius = getSearchRadius();
+    } catch (error) {
+        searchStatus.textContent = error.message;
         return;
     }
 
     locationButton.disabled = true;
-    setStatus("Getting your location...");
+    searchStatus.textContent = "Getting your location...";
     navigator.geolocation.getCurrentPosition(
         (position) => {
-            latitudeInput.value = position.coords.latitude.toFixed(6);
-            longitudeInput.value = position.coords.longitude.toFixed(6);
             locationButton.disabled = false;
-            searchCameras();
+            searchCameras({
+                lat: position.coords.latitude,
+                lon: position.coords.longitude,
+                radius
+            }, "your current location");
         },
         (error) => {
             locationButton.disabled = false;
             const message = error.code === error.PERMISSION_DENIED
-                ? "Location access was denied. Enter coordinates to search."
+                ? "Location access was denied. Enter a ZIP code to search."
                 : error.code === error.TIMEOUT
-                    ? "Getting your location timed out. Enter coordinates to search."
-                    : "Your location could not be determined. Enter coordinates to search.";
-            setStatus(message);
+                    ? "Getting your location timed out. Enter a ZIP code to search."
+                    : "Your location could not be determined. Enter a ZIP code to search.";
+            searchStatus.textContent = message;
         },
         { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 }
     );
 }
 
-// [AI-Assisted: Copilot | 2026-11-10]
-// Intent: Connect the form and opt-in geolocation button to the local Node API.
+// [AI-Assisted: Copilot | 2026-11-18]
+// Intent: Connect hash-based page navigation, search, and opt-in geolocation.
+window.addEventListener("hashchange", showCurrentPage);
+showCurrentPage();
+pageButtons.forEach((button) => {
+    button.addEventListener("click", () => {
+        window.location.hash = button.dataset.page;
+    });
+});
 searchForm.addEventListener("submit", (event) => {
     event.preventDefault();
-    searchCameras();
+    searchByPostalCode();
 });
 locationButton.addEventListener("click", searchAtCurrentLocation);

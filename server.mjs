@@ -17,12 +17,15 @@ const DEFLOCK_INDEX_URL = "https://cdn.deflock.me/regions/index.json";
 const DEFLOCK_INDEX_TTL_MS = 15 * 60 * 1000;
 const DEFLOCK_TILE_TTL_MS = 60 * 60 * 1000;
 const OVERPASS_RESULT_TTL_MS = 5 * 60 * 1000;
+const POSTAL_CODE_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 const deflockIndexCache = new Map();
 const deflockIndexRequests = new Map();
 const deflockTileCache = new Map();
 const deflockTileRequests = new Map();
 const overpassResultCache = new Map();
 const overpassRequests = new Map();
+const postalCodeCache = new Map();
+const postalCodeRequests = new Map();
 const STATIC_CONTENT_TYPES = {
     ".css": "text/css; charset=utf-8",
     ".html": "text/html; charset=utf-8",
@@ -48,7 +51,10 @@ async function getCachedJson({ cache, requests, key, url, ttl, label }) {
     const refresh = (async () => {
         try {
             const response = await fetch(url, {
-                headers: { "Accept": "application/json" },
+                headers: {
+                    "Accept": "application/json",
+                    "User-Agent": "DIG245-ALPR-Prototype/1.0"
+                },
                 signal: AbortSignal.timeout(15000)
             });
             if (!response.ok) {
@@ -336,6 +342,79 @@ async function handleCameraSearch(url, response) {
     }
 }
 
+// [AI-Assisted: Copilot | 2026-11-18]
+// Intent: Resolve postal codes to coordinates through a cached OpenStreetMap geocoding request.
+async function getPostalCodeCoordinates(postalCode) {
+    const cacheKey = postalCode.replace(/\s+/g, " ").trim().toUpperCase();
+    const params = new URLSearchParams({
+        postalcode: postalCode,
+        countrycodes: "us",
+        format: "jsonv2",
+        addressdetails: "1",
+        limit: "1"
+    });
+    const result = await getCachedJson({
+        cache: postalCodeCache,
+        requests: postalCodeRequests,
+        key: cacheKey,
+        url: `https://nominatim.openstreetmap.org/search?${params}`,
+        ttl: POSTAL_CODE_CACHE_TTL_MS,
+        label: "Postal code lookup"
+    });
+
+    if (!Array.isArray(result.data)) {
+        throw new Error("The location service returned an unexpected response.");
+    }
+    if (result.data.length === 0) {
+        return null;
+    }
+
+    const place = result.data[0];
+    const lat = Number(place.lat);
+    const lon = Number(place.lon);
+    if (!Number.isFinite(lat) || lat < -90 || lat > 90
+        || !Number.isFinite(lon) || lon < -180 || lon > 180) {
+        throw new Error("The location service returned invalid coordinates.");
+    }
+
+    const address = place.address || {};
+    const locality = address.city || address.town || address.village
+        || address.municipality || address.county || address.state_district
+        || address.suburb || place.name;
+    const state = address.state_code || address["ISO3166-2-lvl4"] || address.state;
+    const locationName = locality && state && locality !== state
+        ? `${locality}, ${state.replace(/^US-/, "")}`
+        : locality || state || place.display_name;
+
+    if (typeof locationName !== "string" || !locationName.trim()) {
+        throw new Error("The location service did not return a place name.");
+    }
+
+    return { lat, lon, locationName: locationName.trim() };
+}
+
+// [AI-Assisted: Copilot | 2026-11-18]
+// Intent: Validate postal-code lookup requests and return resolved coordinates to the app.
+async function handlePostalCodeLookup(url, response) {
+    const postalCode = url.searchParams.get("postalCode")?.trim() || "";
+    if (!/^\d{5}(?:-\d{4})?$/.test(postalCode)) {
+        sendJson(response, 400, { error: "Enter a 5-digit ZIP code, or a ZIP+4 code." });
+        return;
+    }
+
+    try {
+        const coordinates = await getPostalCodeCoordinates(postalCode);
+        if (!coordinates) {
+            sendJson(response, 404, { error: "No location was found for that postal code." });
+            return;
+        }
+        sendJson(response, 200, coordinates);
+    } catch (error) {
+        console.error("Could not look up postal code:", error);
+        sendJson(response, 502, { error: "The location service is unavailable. Try again later." });
+    }
+}
+
 // [AI-Generated: Copilot | 2026-11-10]
 // Intent: Serve the app's public HTML, JavaScript, CSS, and image assets.
 async function serveStaticFile(url, response, method) {
@@ -389,6 +468,16 @@ async function serveStaticFile(url, response, method) {
 // Intent: Route the same-origin camera API and static page requests.
 const server = createServer(async (request, response) => {
     const url = new URL(request.url, `http://${request.headers.host || "localhost"}`);
+
+    if (url.pathname === "/api/geocode") {
+        if (request.method !== "GET") {
+            response.setHeader("Allow", "GET");
+            sendJson(response, 405, { error: "Method not allowed." });
+            return;
+        }
+        await handlePostalCodeLookup(url, response);
+        return;
+    }
 
     if (url.pathname === "/api/cameras") {
         if (request.method !== "GET") {
