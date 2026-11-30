@@ -3,6 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.1/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-4bw+/aepP/YC94hEpVNVgiZdgIC5+VKNBQNGCHeKRQN+PtmoHDEXuppvnDJzQIu9" crossorigin="anonymous">
     <title>Nearby ALPR Cameras | Final Project</title>
     <link rel="stylesheet" href="assets/css/styles.css">
 </head>
@@ -21,48 +22,101 @@
 
     <main>
         <section id="home" aria-labelledby="home-heading">
-            <h1 id="home-heading">Home</h1>
+            
+            <div class="container">
+                <div class="row mt-5">
+                    <div class="col-12 flex-column text-center">
+                        <h1 id="home-heading" class="text-center">CameraShy</h1>
+                        <img id="logo" src="assets/img/Eye Logo.png" class="img-fluid" alt="CameraShy Logo">
+
+                    </div>
+                </div>
+            </div>
         </section>
 
         <section id="search" aria-labelledby="search-heading" hidden>
-            <h1 id="search-heading">Search</h1>
-            <button id="use-location" type="button">Use my current location</button>
+            <!-- [AI-Assisted: Copilot | 2026-11-30] Intent: Center search content using the home section's Bootstrap layout scaffold. -->
+            <div class="container">
+                <div class="row mt-5">
+                    <div class="col-12 text-center">
+                        <h1 id="search-heading" class="text-center mb-4">Search</h1>
+                        <form id="camera-search" class="d-flex flex-column align-items-center gap-2">
+                            <label for="radius" class="form-label mb-0">Search radius (meters)</label>
+                            <input id="radius" name="radius" class="form-control w-auto mb-4" type="number" min="100" max="25000" step="100" value="5000" required>
 
-            <form id="camera-search">
-                <label for="postal-code">ZIP code</label>
-                <input id="postal-code" name="postalCode" type="text" inputmode="numeric" autocomplete="postal-code" maxlength="10" required>
+                            <label for="search-method" class="form-label">Search By:</label>
+                            <select id="search-method" name="searchMethod" class="form-select w-auto">
+                                <option value="zipcode" selected>ZIP code</option>
+                                <option value="current-location">Current location</option>
+                            </select>
 
-                <label for="radius">Search radius (meters)</label>
-                <input id="radius" name="radius" type="number" min="100" max="25000" step="100" value="5000" required>
+                            <div id="postal-code-field" class="flex-column align-items-center gap-2">
+                                <label for="postal-code" class="form-label mb-0">ZIP code</label>
+                                <input id="postal-code" name="postalCode" class="form-control w-auto" type="text" inputmode="numeric" autocomplete="postal-code" maxlength="10" required>
+                            </div>
 
-                <button type="submit">Search nearby cameras</button>
-            </form>
+                            <button type="submit" class="mt-4">Search nearby cameras</button>
+                        </form>
 
-            <p id="search-status" role="status" aria-live="polite"></p>
+                        <p id="search-status" role="status" aria-live="polite"></p>
+                    </div>
+                </div>
+            </div>
         </section>
 
         <section id="results" aria-labelledby="results-heading" hidden>
-            <h1 id="results-heading">Results</h1>
-            <p id="api-status" role="status" aria-live="polite">Search an area to see results.</p>
-            <p id="camera-total">Total cameras found: <span id="camera-total-count">0</span></p>
-            <table>
-                <thead>
-                    <tr>
-                        <th scope="col">Manufacturer</th>
-                        <th scope="col">Camera count</th>
-                    </tr>
-                </thead>
-                <tbody id="manufacturer-counts"></tbody>
-            </table>
-            <ul id="camera-results"></ul>
+            <!-- [AI-Assisted: Copilot | 2026-11-30] Intent: Center results content using the home section's Bootstrap layout scaffold. -->
+            <div class="container">
+                <div class="row mt-5">
+                    <div class="col-12 text-center">
+                        <h1 id="results-heading" class="text-center">Results</h1>
+                        <p id="api-status" role="status" aria-live="polite">Search an area to see results.</p>
+                        <p id="camera-total">Total cameras found: <span id="camera-total-count">0</span></p>
+                        <!-- [AI-Assisted: Copilot | 2026-11-20] Intent: Use Bootstrap grid and table styles for the manufacturer results. -->
+                        <div class="row justify-content-center">
+                            <div class="col-6">
+                                <table id="results-table" class="table text-center">
+                                    <colgroup>
+                                        <col class="w-50">
+                                        <col class="w-50">
+                                    </colgroup>
+                                    <thead>
+                                        <tr>
+                                            <th scope="col">Manufacturer</th>
+                                            <th scope="col">Camera count</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="manufacturer-counts"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                        <h2 id="camera-results-heading" class="h4 mt-3" hidden></h2>
+                        <ul id="camera-results" class="list-unstyled d-flex flex-column align-items-center text-center"></ul>
+                    </div>
+                </div>
+            </div>
         </section>
 
         <section id="what-to-do" aria-labelledby="what-to-do-heading" hidden>
-            <h1 id="what-to-do-heading">What To Do</h1>
+            <!-- [AI-Assisted: Copilot | 2026-11-30] Intent: Apply the home section's Bootstrap layout scaffold to the information section. -->
+            <div class="container">
+                <div class="row mt-5">
+                    <div class="col-12 text-center">
+                        <h1 id="what-to-do-heading" class="text-center">What To Do</h1>
+                    </div>
+                </div>
+            </div>
         </section>
 
         <section id="about" aria-labelledby="about-heading" hidden>
-            <h1 id="about-heading">About</h1>
+            <!-- [AI-Assisted: Copilot | 2026-11-30] Intent: Apply the home section's Bootstrap layout scaffold to the about section. -->
+            <div class="container">
+                <div class="row mt-5">
+                    <div class="col-12 text-center">
+                        <h1 id="about-heading" class="text-center">About</h1>
+                    </div>
+                </div>
+            </div>
         </section>
     </main>
 

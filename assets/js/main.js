@@ -2,13 +2,15 @@
 // Intent: Request nearby ALPR locations from the Node API and render them safely.
 const searchForm = document.getElementById("camera-search");
 const postalCodeInput = document.getElementById("postal-code");
+const postalCodeField = document.getElementById("postal-code-field");
+const searchMethodSelect = document.getElementById("search-method");
 const radiusInput = document.getElementById("radius");
 const statusMessage = document.getElementById("api-status");
 const searchStatus = document.getElementById("search-status");
 const resultsList = document.getElementById("camera-results");
+const cameraResultsHeading = document.getElementById("camera-results-heading");
 const cameraTotal = document.getElementById("camera-total-count");
 const manufacturerCounts = document.getElementById("manufacturer-counts");
-const locationButton = document.getElementById("use-location");
 const pageSections = Array.from(document.querySelectorAll("main > section"));
 const pageButtons = Array.from(document.querySelectorAll("[data-page]"));
 
@@ -43,6 +45,15 @@ function setStatus(message) {
     statusMessage.textContent = message;
 }
 
+// [AI-Assisted: Copilot | 2026-11-30]
+// Intent: Show and require the ZIP field only when that search method is selected.
+function updatePostalCodeVisibility() {
+    const usesPostalCode = searchMethodSelect.value === "zipcode";
+    postalCodeField.hidden = !usesPostalCode;
+    postalCodeField.classList.toggle("d-flex", usesPostalCode);
+    postalCodeInput.required = usesPostalCode;
+}
+
 // [AI-Assisted: Copilot | 2026-11-10]
 // Intent: Display returned OSM camera data without inserting untrusted HTML.
 function renderCamera(camera) {
@@ -75,18 +86,20 @@ function renderCamera(camera) {
     return item;
 }
 
-// [AI-Assisted: Copilot | 2026-11-18]
-// Intent: Render camera details and summarize the total and counts by manufacturer.
+// [AI-Assisted: Copilot | 2026-11-30]
+// Intent: Summarize manufacturers and show only a selected manufacturer's camera details.
 function renderResults(cameras) {
     resultsList.replaceChildren();
+    cameraResultsHeading.hidden = true;
+    cameraResultsHeading.textContent = "";
     manufacturerCounts.replaceChildren();
     let renderedCount = 0;
     const countsByManufacturer = new Map();
+    const camerasByManufacturer = new Map();
 
     cameras.forEach((camera) => {
         const item = renderCamera(camera);
         if (item) {
-            resultsList.append(item);
             renderedCount += 1;
 
             const tags = camera.tags || {};
@@ -97,6 +110,10 @@ function renderResults(cameras) {
                 manufacturer,
                 (countsByManufacturer.get(manufacturer) || 0) + 1
             );
+            if (!camerasByManufacturer.has(manufacturer)) {
+                camerasByManufacturer.set(manufacturer, []);
+            }
+            camerasByManufacturer.get(manufacturer).push(item);
         }
     });
 
@@ -114,15 +131,41 @@ function renderResults(cameras) {
         emptyRow.append(emptyCell);
         manufacturerCounts.append(emptyRow);
     } else {
+        const selectionPrompt = "Select a manufacturer above to view its cameras.";
+        cameraResultsHeading.textContent = selectionPrompt;
+        cameraResultsHeading.hidden = false;
+        let selectedManufacturerButton = null;
+
         Array.from(countsByManufacturer.entries())
             .sort((first, second) => second[1] - first[1] || first[0].localeCompare(second[0]))
             .forEach(([manufacturer, count]) => {
                 const row = document.createElement("tr");
                 const manufacturerCell = document.createElement("th");
                 const countCell = document.createElement("td");
+                const manufacturerButton = document.createElement("button");
 
                 manufacturerCell.scope = "row";
-                manufacturerCell.textContent = manufacturer;
+                manufacturerButton.type = "button";
+                manufacturerButton.className = "btn btn-link text-reset text-decoration-underline p-0";
+                manufacturerButton.textContent = manufacturer;
+                manufacturerButton.setAttribute("aria-pressed", "false");
+                manufacturerButton.addEventListener("click", () => {
+                    if (selectedManufacturerButton === manufacturerButton) {
+                        selectedManufacturerButton = null;
+                        manufacturerButton.setAttribute("aria-pressed", "false");
+                        cameraResultsHeading.textContent = selectionPrompt;
+                        resultsList.replaceChildren();
+                        return;
+                    }
+                    if (selectedManufacturerButton) {
+                        selectedManufacturerButton.setAttribute("aria-pressed", "false");
+                    }
+                    selectedManufacturerButton = manufacturerButton;
+                    manufacturerButton.setAttribute("aria-pressed", "true");
+                    cameraResultsHeading.textContent = `${manufacturer} cameras`;
+                    resultsList.replaceChildren(...camerasByManufacturer.get(manufacturer));
+                });
+                manufacturerCell.append(manufacturerButton);
                 countCell.textContent = `${count} ${count === 1 ? "camera" : "cameras"}`;
                 row.append(manufacturerCell, countCell);
                 manufacturerCounts.append(row);
@@ -220,6 +263,8 @@ async function searchCameras(area, locationLabel) {
     });
 
     resultsList.replaceChildren();
+    cameraResultsHeading.hidden = true;
+    cameraResultsHeading.textContent = "";
     cameraTotal.textContent = "0";
     manufacturerCounts.replaceChildren();
     setStatus("Searching for mapped cameras...");
@@ -253,11 +298,11 @@ async function searchCameras(area, locationLabel) {
     }
 }
 
-// [AI-Assisted: Copilot | 2026-11-18]
-// Intent: Handle explicit user requests to search with browser-provided location.
+// [AI-Assisted: Copilot | 2026-11-30]
+// Intent: Search around browser-provided coordinates when current location is selected.
 function searchAtCurrentLocation() {
     if (!navigator.geolocation) {
-        searchStatus.textContent = "This browser does not support location access. Enter a ZIP code to search.";
+        searchStatus.textContent = "This browser does not support location access. Select Zipcode to search instead.";
         return;
     }
 
@@ -269,11 +314,11 @@ function searchAtCurrentLocation() {
         return;
     }
 
-    locationButton.disabled = true;
+    const submitButton = searchForm.querySelector('button[type="submit"]');
+    submitButton.disabled = true;
     searchStatus.textContent = "Getting your location...";
     navigator.geolocation.getCurrentPosition(
         (position) => {
-            locationButton.disabled = false;
             searchCameras({
                 lat: position.coords.latitude,
                 lon: position.coords.longitude,
@@ -281,20 +326,20 @@ function searchAtCurrentLocation() {
             }, "your current location");
         },
         (error) => {
-            locationButton.disabled = false;
+            submitButton.disabled = false;
             const message = error.code === error.PERMISSION_DENIED
-                ? "Location access was denied. Enter a ZIP code to search."
+                ? "Location access was denied. Select Zipcode to search instead."
                 : error.code === error.TIMEOUT
-                    ? "Getting your location timed out. Enter a ZIP code to search."
-                    : "Your location could not be determined. Enter a ZIP code to search.";
+                    ? "Getting your location timed out. Select Zipcode to search instead."
+                    : "Your location could not be determined. Select Zipcode to search instead.";
             searchStatus.textContent = message;
         },
         { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 }
     );
 }
 
-// [AI-Assisted: Copilot | 2026-11-18]
-// Intent: Connect hash-based page navigation, search, and opt-in geolocation.
+// [AI-Assisted: Copilot | 2026-11-30]
+// Intent: Connect navigation and dispatch searches according to the selected search method.
 window.addEventListener("hashchange", showCurrentPage);
 showCurrentPage();
 pageButtons.forEach((button) => {
@@ -302,8 +347,18 @@ pageButtons.forEach((button) => {
         window.location.hash = button.dataset.page;
     });
 });
+searchMethodSelect.addEventListener("change", () => {
+    updatePostalCodeVisibility();
+    searchStatus.textContent = "";
+});
+updatePostalCodeVisibility();
 searchForm.addEventListener("submit", (event) => {
     event.preventDefault();
-    searchByPostalCode();
+    if (searchMethodSelect.value === "current-location") {
+        searchAtCurrentLocation();
+    } else if (searchMethodSelect.value === "zipcode") {
+        searchByPostalCode();
+    } else {
+        searchStatus.textContent = "Select a valid search method.";
+    }
 });
-locationButton.addEventListener("click", searchAtCurrentLocation);

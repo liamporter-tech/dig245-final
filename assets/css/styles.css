@@ -1,2 +1,37 @@
-
 /* css */
+
+@font-face {
+  font-family: 'Ubuntu Mono';
+  src: url('../UbuntuMono-Regular.ttf') format('truetype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+
+body{
+    color: white;
+    background-color: black;
+    font-family: 'Ubuntu Mono', monospace;
+}
+
+#home{
+    color:white;
+    background-color: black;
+    font-family: 'Ubuntu Mono', monospace;
+    
+}
+#search{
+   
+}
+
+#logo{
+    width:300px;
+    height:300px;
+}
+#results-table {
+    --bs-table-color: white;
+    --bs-table-bg: black;
+    --bs-table-border-color: white;
+    font-family: 'Ubuntu Mono', monospace;
+}
