@@ -213,8 +213,8 @@ async function findPostalCodeLocation(postalCode) {
     return { lat, lon, locationName: data.locationName.trim() };
 }
 
-// [AI-Assisted: Copilot | 2026-11-18]
-// Intent: Validate a postal-code search and resolve it to coordinates before looking up cameras.
+// [AI-Assisted: Copilot | 2026-12-02]
+// Intent: Keep connection errors actionable for local and Vercel deployments.
 async function searchByPostalCode() {
     const postalCode = postalCodeInput.value.trim();
     let radius;
@@ -242,7 +242,7 @@ async function searchByPostalCode() {
     } catch (error) {
         console.error("Could not look up postal code:", error);
         const message = error instanceof TypeError && error.message === "Failed to fetch"
-            ? "Cannot reach the Node API. Start it with `node server.mjs` and open http://127.0.0.1:3000."
+            ? "Could not reach the API. If running locally, start it with `node server.mjs`."
             : error.message;
         searchStatus.textContent = `Could not find that postal code: ${message}`;
     } finally {
@@ -250,8 +250,8 @@ async function searchByPostalCode() {
     }
 }
 
-// [AI-Assisted: Copilot | 2026-11-18]
-// Intent: Fetch nearby ALPR/ANPR locations and show validated searches on the Results page.
+// [AI-Assisted: Copilot | 2026-12-02]
+// Intent: Keep camera API connection errors actionable for local and Vercel deployments.
 async function searchCameras(area, locationLabel) {
     searchStatus.textContent = "";
     window.location.hash = "results";
@@ -290,7 +290,7 @@ async function searchCameras(area, locationLabel) {
     } catch (error) {
         console.error("Could not retrieve OpenStreetMap camera data:", error);
         const message = error instanceof TypeError && error.message === "Failed to fetch"
-            ? "Cannot reach the Node API. Start it with `node server.mjs` and open http://127.0.0.1:3000."
+            ? "Could not reach the API. If running locally, start it with `node server.mjs`."
             : error.message;
         setStatus(`Could not load camera data: ${message}`);
     } finally {

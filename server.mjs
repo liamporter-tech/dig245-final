@@ -342,6 +342,19 @@ async function handleCameraSearch(url, response) {
     }
 }
 
+// [AI-Assisted: Copilot | 2026-12-02]
+// Intent: Expose the camera search route as a Vercel serverless function while preserving local routing.
+export async function handleVercelCameraSearch(request, response) {
+    if (request.method !== "GET") {
+        response.setHeader("Allow", "GET");
+        sendJson(response, 405, { error: "Method not allowed." });
+        return;
+    }
+
+    const url = new URL(request.url, `http://${request.headers.host || "localhost"}`);
+    await handleCameraSearch(url, response);
+}
+
 // [AI-Assisted: Copilot | 2026-11-18]
 // Intent: Resolve postal codes to coordinates through a cached OpenStreetMap geocoding request.
 async function getPostalCodeCoordinates(postalCode) {
@@ -415,6 +428,19 @@ async function handlePostalCodeLookup(url, response) {
     }
 }
 
+// [AI-Assisted: Copilot | 2026-12-02]
+// Intent: Expose postal-code lookup as a Vercel serverless function while preserving local routing.
+export async function handleVercelGeocodeLookup(request, response) {
+    if (request.method !== "GET") {
+        response.setHeader("Allow", "GET");
+        sendJson(response, 405, { error: "Method not allowed." });
+        return;
+    }
+
+    const url = new URL(request.url, `http://${request.headers.host || "localhost"}`);
+    await handlePostalCodeLookup(url, response);
+}
+
 // [AI-Generated: Copilot | 2026-11-10]
 // Intent: Serve the app's public HTML, JavaScript, CSS, and image assets.
 async function serveStaticFile(url, response, method) {
@@ -464,28 +490,18 @@ async function serveStaticFile(url, response, method) {
     }
 }
 
-// [AI-Generated: Copilot | 2026-11-10]
-// Intent: Route the same-origin camera API and static page requests.
+// [AI-Assisted: Copilot | 2026-12-02]
+// Intent: Route same-origin API requests through handlers shared with Vercel functions.
 const server = createServer(async (request, response) => {
     const url = new URL(request.url, `http://${request.headers.host || "localhost"}`);
 
     if (url.pathname === "/api/geocode") {
-        if (request.method !== "GET") {
-            response.setHeader("Allow", "GET");
-            sendJson(response, 405, { error: "Method not allowed." });
-            return;
-        }
-        await handlePostalCodeLookup(url, response);
+        await handleVercelGeocodeLookup(request, response);
         return;
     }
 
     if (url.pathname === "/api/cameras") {
-        if (request.method !== "GET") {
-            response.setHeader("Allow", "GET");
-            sendJson(response, 405, { error: "Method not allowed." });
-            return;
-        }
-        await handleCameraSearch(url, response);
+        await handleVercelCameraSearch(request, response);
         return;
     }
 
@@ -497,17 +513,19 @@ const server = createServer(async (request, response) => {
     await serveStaticFile(url, response, request.method);
 });
 
-// [AI-Generated: Copilot | 2026-11-10]
-// Intent: Start the local app server and report startup failures explicitly.
-if (!Number.isInteger(PORT) || PORT < 1 || PORT > 65535) {
-    throw new Error("PORT must be an integer between 1 and 65535.");
+// [AI-Assisted: Copilot | 2026-12-02]
+// Intent: Start the standalone server only when run directly, not when imported by a Vercel function.
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+    if (!Number.isInteger(PORT) || PORT < 1 || PORT > 65535) {
+        throw new Error("PORT must be an integer between 1 and 65535.");
+    }
+
+    server.listen(PORT, HOST, () => {
+        console.log(`App and Overpass API proxy running at http://${HOST}:${PORT}`);
+    });
+
+    server.on("error", (error) => {
+        console.error("Could not start the app server:", error);
+        process.exitCode = 1;
+    });
 }
-
-server.listen(PORT, HOST, () => {
-    console.log(`App and Overpass API proxy running at http://${HOST}:${PORT}`);
-});
-
-server.on("error", (error) => {
-    console.error("Could not start the app server:", error);
-    process.exitCode = 1;
-});
