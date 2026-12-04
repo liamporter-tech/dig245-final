@@ -21,6 +21,9 @@ button,
     border-radius: 0;
 }
 
+a{
+    color: white;
+}
 #home{
     color:white;
     background-color: black;
