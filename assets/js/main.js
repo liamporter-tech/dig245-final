@@ -16,14 +16,27 @@ const smallLogoLink = document.getElementById("small-logo-link");
 const mainContent = document.querySelector("main");
 const pageSections = Array.from(document.querySelectorAll("main > section"));
 const pageButtons = Array.from(document.querySelectorAll("[data-page]"));
+const pageHistory = [];
+let activePage = null;
+let isNavigatingBack = false;
 
 // [AI-Assisted: Copilot | 2026-12-03]
-// Intent: Restore the large home logo and show the compact logo only on other pages.
+// Intent: Track in-app navigation and update the selected page and header controls.
 function showCurrentPage() {
     const requestedPage = window.location.hash.slice(1);
-    const activePage = pageSections.some((section) => section.id === requestedPage)
+    const nextPage = pageSections.some((section) => section.id === requestedPage)
         ? requestedPage
         : "home";
+
+    if (activePage && nextPage !== activePage) {
+        if (isNavigatingBack) {
+            isNavigatingBack = false;
+        } else {
+            pageHistory.push(activePage);
+        }
+    }
+
+    activePage = nextPage;
 
     pageSections.forEach((section) => {
         section.hidden = section.id !== activePage;
@@ -350,7 +363,11 @@ function searchAtCurrentLocation() {
 window.addEventListener("hashchange", showCurrentPage);
 showCurrentPage();
 backButton.addEventListener("click", () => {
-    window.history.back();
+    const previousPage = pageHistory.pop() || "home";
+    if (previousPage !== activePage) {
+        isNavigatingBack = true;
+        window.location.hash = previousPage;
+    }
 });
 pageButtons.forEach((button) => {
     button.addEventListener("click", () => {
