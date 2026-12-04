@@ -345,10 +345,13 @@ function searchAtCurrentLocation() {
     );
 }
 
-// [AI-Assisted: Copilot | 2026-11-30]
-// Intent: Connect navigation and dispatch searches according to the selected search method.
+// [AI-Assisted: Copilot | 2026-12-03]
+// Intent: Return to the previous page and connect navigation and search controls.
 window.addEventListener("hashchange", showCurrentPage);
 showCurrentPage();
+backButton.addEventListener("click", () => {
+    window.history.back();
+});
 pageButtons.forEach((button) => {
     button.addEventListener("click", () => {
         window.location.hash = button.dataset.page;
