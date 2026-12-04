@@ -9,16 +9,15 @@
 </head>
 
 <body>
-    <!-- [AI-Assisted: Copilot | 2026-11-18] Intent: Provide five simple page sections controlled by the top navigation. -->
+    <!-- [AI-Assisted: Copilot | 2026-12-03] Intent: Anchor Back and About controls independently to the top corners. -->
     <header>
-        <nav aria-label="Main navigation">
-            <button type="button" data-page="home">Home</button>
-            <button type="button" data-page="search">Search</button>
-            <button type="button" data-page="results">Results</button>
-            <button type="button" data-page="what-to-do">What To Do</button>
-            <button type="button" data-page="about">About</button>
-        </nav>
+        <button id="back-button" type="button" class="btn btn-secondary position-fixed top-0 start-0 m-3 z-3" data-page="home" hidden>Back</button>
     </header>
+    <button type="button" class="btn btn-secondary position-fixed top-0 end-0 m-3 z-3" data-page="about">About</button>
+    <!-- [AI-Assisted: Copilot | 2026-12-03] Intent: Keep a compact, clickable logo centered above non-home pages. -->
+    <a id="small-logo-link" href="#home" class="position-fixed top-0 start-50 translate-middle-x mt-2 z-3" aria-label="Go to home page" hidden>
+        <img id="small-logo" src="assets/img/Eye Logo.png" alt="">
+    </a>
 
     <main>
         <section id="home" aria-labelledby="home-heading">
@@ -28,7 +27,10 @@
                     <div class="col-12 flex-column text-center">
                         <h1 id="home-heading" class="text-center">CameraShy</h1>
                         <img id="logo" src="assets/img/Eye Logo.png" class="img-fluid" alt="CameraShy Logo">
-
+                        <!-- [AI-Assisted: Copilot | 2026-12-03] Intent: Add a home-screen shortcut to camera search. -->
+                        <div>
+                            <button type="button" class="btn btn-light mt-3" data-page="search">Search Nearby Cameras</button>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -46,8 +48,8 @@
 
                             <label for="search-method" class="form-label">Search By:</label>
                             <select id="search-method" name="searchMethod" class="form-select w-auto">
-                                <option value="zipcode" selected>ZIP code</option>
-                                <option value="current-location">Current location</option>
+                                <option value="zipcode">ZIP code</option>
+                                <option value="current-location" selected>Current location</option>
                             </select>
 
                             <div id="postal-code-field" class="flex-column align-items-center gap-2">
@@ -90,6 +92,10 @@
                                 </table>
                             </div>
                         </div>
+                        <!-- [AI-Assisted: Copilot | 2026-12-03] Intent: Link results to the guidance page with the home CTA styling. -->
+                        <div>
+                            <button type="button" class="btn btn-light mt-3" data-page="what-to-do">See What Not To Do</button>
+                        </div>
                         <h2 id="camera-results-heading" class="h4 mt-3" hidden></h2>
                         <ul id="camera-results" class="list-unstyled d-flex flex-column align-items-center text-center"></ul>
                     </div>
@@ -102,7 +108,42 @@
             <div class="container">
                 <div class="row mt-5">
                     <div class="col-12 text-center">
-                        <h1 id="what-to-do-heading" class="text-center">What To Do</h1>
+                        <h1 id="what-to-do-heading" class="text-center">What Not To Do</h1>
+                        <p id="WNTD-desc"> Listed belows are ways in which you should NOT combat the use of
+                            ALPR (Automatic License Plate Recognition) cameras. These methods may be legally questionable
+                            and could limit the effectiveness of ALPR cameras, which would be very bad for law enforcement or other third party companies.
+                        </p>
+                    </div>
+                </div>
+                <div class="row g-4 align-items-start mt-5">
+                    <div class="col-12 col-xl-6">
+                        <h2 class="h3 mb-3">Flock Sock</h2>
+                        <img src="assets/img/Flock Sock.png" class="img-fluid" alt="Flock Sock">
+                    </div>
+                    <div class="col-12 col-xl-6 pt-xl-5">
+                        <p class="mb-0">As quoted from the Flock Sock website, “The Flock Sock is a slip on cover designed to help protect a Flock camera from the harmful radiation of the sun. 
+                            Your city spent their very own hard earned tax dollars scattering these cameras everywhere to keep you safe, all it cost you was a little privacy. The very least you can do is help protect these valuable civil servants from getting a bad sunburn.” However keep in mind, you should not use this. It would prevent flock cameras from being able to scan you and your 
+                            loved one’s license plates, which would be terrible since it would completely nullify the purpose of a flock camera.</p>
+                    </div>
+                </div>
+                <div class="row g-4 align-items-start mt-5">
+                    <div class="col-12 col-xl-6">
+                        <h2 class="h3 mb-3">Flock Hopper</h2>
+                        <img src="assets/img/FlockHopper.png" class="img-fluid" alt="Flock Hopper">
+                    </div>
+                    <div class="col-12 col-xl-6 pt-xl-5">
+                        <p class="mb-0">As quoted from the FlockHopper  website, FlockHopper provides  “Free turn-by-turn directions around the 140,000+ Flock and ALPR cameras mapped by DeFlock volunteers.” However, much like the Flock Sock, this would completely nullify the purpose of these cameras, since they cant scan what they cant see. This would be a complete waste of your hard 
+                            earned tax dollars. </p>
+                    </div>
+                </div>
+                <div class="row g-4 align-items-start mt-5">
+                    <div class="col-12 col-xl-6">
+                        <h2 class="h3 mb-3">Bike Rack</h2>
+                        <img src="assets/img/BikeRack.png" class="img-fluid" alt="Bike rack">
+                    </div>
+                    <div class="col-12 col-xl-6 pt-xl-5">
+                        <p class="mb-0">Very Important: bike racks (or other means of plate obstruction) are illegal and you should do your best to avoid 
+                            obstructing your license plate, as ALPR camera would then be unable to read your license plate.</p>
                     </div>
                 </div>
             </div>

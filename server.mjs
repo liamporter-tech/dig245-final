@@ -36,9 +36,9 @@ const STATIC_CONTENT_TYPES = {
     ".webp": "image/webp"
 };
 
-// [AI-Generated: Copilot | 2026-11-10]
-// Intent: Cache shared upstream JSON responses in memory and reuse stale data if refresh fails.
-async function getCachedJson({ cache, requests, key, url, ttl, label }) {
+// [AI-Assisted: Copilot | 2026-12-03]
+// Intent: Cache upstream JSON responses with caller-specific timeouts and reuse stale data if refresh fails.
+async function getCachedJson({ cache, requests, key, url, ttl, label, timeoutMs = 15000 }) {
     const cached = cache.get(key);
     if (cached && cached.expiresAt > Date.now()) {
         return { data: cached.data, stale: false };
@@ -55,7 +55,7 @@ async function getCachedJson({ cache, requests, key, url, ttl, label }) {
                     "Accept": "application/json",
                     "User-Agent": "DIG245-ALPR-Prototype/1.0"
                 },
-                signal: AbortSignal.timeout(15000)
+                signal: AbortSignal.timeout(timeoutMs)
             });
             if (!response.ok) {
                 throw new Error(`${label} request failed (${response.status} ${response.statusText}).`);
@@ -355,8 +355,8 @@ export async function handleVercelCameraSearch(request, response) {
     await handleCameraSearch(url, response);
 }
 
-// [AI-Assisted: Copilot | 2026-11-18]
-// Intent: Resolve postal codes to coordinates through a cached OpenStreetMap geocoding request.
+// [AI-Assisted: Copilot | 2026-12-03]
+// Intent: Resolve postal codes to coordinates with a 20-second OpenStreetMap lookup timeout.
 async function getPostalCodeCoordinates(postalCode) {
     const cacheKey = postalCode.replace(/\s+/g, " ").trim().toUpperCase();
     const params = new URLSearchParams({
@@ -372,7 +372,8 @@ async function getPostalCodeCoordinates(postalCode) {
         key: cacheKey,
         url: `https://nominatim.openstreetmap.org/search?${params}`,
         ttl: POSTAL_CODE_CACHE_TTL_MS,
-        label: "Postal code lookup"
+        label: "Postal code lookup",
+        timeoutMs: 20000
     });
 
     if (!Array.isArray(result.data)) {

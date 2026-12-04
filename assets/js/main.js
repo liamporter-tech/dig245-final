@@ -11,11 +11,14 @@ const resultsList = document.getElementById("camera-results");
 const cameraResultsHeading = document.getElementById("camera-results-heading");
 const cameraTotal = document.getElementById("camera-total-count");
 const manufacturerCounts = document.getElementById("manufacturer-counts");
+const backButton = document.getElementById("back-button");
+const smallLogoLink = document.getElementById("small-logo-link");
+const mainContent = document.querySelector("main");
 const pageSections = Array.from(document.querySelectorAll("main > section"));
 const pageButtons = Array.from(document.querySelectorAll("[data-page]"));
 
-// [AI-Assisted: Copilot | 2026-11-18]
-// Intent: Show the selected page section and keep the top navigation state in sync.
+// [AI-Assisted: Copilot | 2026-12-03]
+// Intent: Restore the large home logo and show the compact logo only on other pages.
 function showCurrentPage() {
     const requestedPage = window.location.hash.slice(1);
     const activePage = pageSections.some((section) => section.id === requestedPage)
@@ -25,6 +28,10 @@ function showCurrentPage() {
     pageSections.forEach((section) => {
         section.hidden = section.id !== activePage;
     });
+
+    backButton.hidden = activePage === "home";
+    smallLogoLink.hidden = activePage === "home";
+    mainContent.classList.toggle("pt-5", activePage !== "home");
 
     pageButtons.forEach((button) => {
         if (button.dataset.page === activePage) {
@@ -298,8 +305,8 @@ async function searchCameras(area, locationLabel) {
     }
 }
 
-// [AI-Assisted: Copilot | 2026-11-30]
-// Intent: Search around browser-provided coordinates when current location is selected.
+// [AI-Assisted: Copilot | 2026-12-03]
+// Intent: Search around browser-provided coordinates with a 20-second location timeout.
 function searchAtCurrentLocation() {
     if (!navigator.geolocation) {
         searchStatus.textContent = "This browser does not support location access. Select Zipcode to search instead.";
@@ -334,7 +341,7 @@ function searchAtCurrentLocation() {
                     : "Your location could not be determined. Select Zipcode to search instead.";
             searchStatus.textContent = message;
         },
-        { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 }
+        { enableHighAccuracy: false, timeout: 20000, maximumAge: 300000 }
     );
 }
 

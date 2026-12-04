@@ -15,6 +15,12 @@ body{
     font-family: 'Ubuntu Mono', monospace;
 }
 
+/* [AI-Assisted: Copilot | 2026-12-03] Intent: Give native and Bootstrap buttons square corners. */
+button,
+.btn {
+    border-radius: 0;
+}
+
 #home{
     color:white;
     background-color: black;
@@ -26,8 +32,14 @@ body{
 }
 
 #logo{
-    width:300px;
-    height:300px;
+    width:420px;
+    height:420px;
+}
+
+#small-logo{
+    width:72px;
+    height:72px;
+    object-fit:contain;
 }
 #results-table {
     --bs-table-color: white;
